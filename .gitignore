@@ -27,6 +27,7 @@ yarn-error.log*
 # Database lokal (jika ada sisa pengujian)
 *.sqlite3
 *.db
+test_kos.db
 
 # IDE & OS
 .vscode/
