@@ -163,12 +163,64 @@
     "timestamp": "2026-12-19T15:26:23.671255Z",
     "nama_layanan": "MockAIEvaluator",
     "nomor_percobaan": 1,
+    "timestamp": "2026-12-19T14:05:33.729917Z",
+    "nama_layanan": "MockAIEvaluator",
+    "nomor_percobaan": 1,
+    "status_percobaan": "FAILED",
+    "informasi_kesalahan": "Timeout sementara saat menghubungi layanan AI Evaluator.",
+    "status_aktivasi_fallback": false
+  },
+  {
+    "timestamp": "2026-12-19T14:05:33.743405Z",
+    "nama_layanan": "MockAIEvaluator",
+    "nomor_percobaan": 2,
+    "status_percobaan": "FAILED",
+    "informasi_kesalahan": "Timeout sementara saat menghubungi layanan AI Evaluator.",
+    "status_aktivasi_fallback": false
+  },
+  {
+    "timestamp": "2026-12-19T14:05:33.775071Z",
+    "nama_layanan": "MockAIEvaluator",
+    "nomor_percobaan": 3,
     "status_percobaan": "SUCCESS",
     "informasi_kesalahan": null,
     "status_aktivasi_fallback": false
   },
   {
     "timestamp": "2026-12-19T15:26:34.813921Z",
+    "timestamp": "2026-12-19T14:05:33.788945Z",
+    "nama_layanan": "MockAIEvaluator",
+    "nomor_percobaan": 1,
+    "status_percobaan": "FAILED",
+    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
+    "status_aktivasi_fallback": false
+  },
+  {
+    "timestamp": "2026-12-19T14:05:33.811091Z",
+    "nama_layanan": "MockAIEvaluator",
+    "nomor_percobaan": 2,
+    "status_percobaan": "FAILED",
+    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
+    "status_aktivasi_fallback": false
+  },
+  {
+    "timestamp": "2026-12-19T14:05:33.846017Z",
+    "nama_layanan": "MockAIEvaluator",
+    "nomor_percobaan": 3,
+    "status_percobaan": "FAILED",
+    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
+    "status_aktivasi_fallback": false
+  },
+  {
+    "timestamp": "2026-12-19T14:05:33.898084Z",
+    "nama_layanan": "MockAIEvaluator",
+    "nomor_percobaan": 4,
+    "status_percobaan": "FAILED",
+    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
+    "status_aktivasi_fallback": true
+  },
+  {
+    "timestamp": "2026-12-19T14:07:33.237639Z",
     "nama_layanan": "MockAIEvaluator",
     "nomor_percobaan": 1,
     "status_percobaan": "FAILED",
@@ -177,6 +229,7 @@
   },
   {
     "timestamp": "2026-12-19T15:26:35.321405Z",
+    "timestamp": "2026-12-19T14:07:33.260705Z",
     "nama_layanan": "MockAIEvaluator",
     "nomor_percobaan": 2,
     "status_percobaan": "FAILED",
@@ -185,6 +238,7 @@
   },
   {
     "timestamp": "2026-12-19T15:26:36.332057Z",
+    "timestamp": "2026-12-19T14:07:33.295545Z",
     "nama_layanan": "MockAIEvaluator",
     "nomor_percobaan": 3,
     "status_percobaan": "SUCCESS",
@@ -198,5 +252,35 @@
     "status_percobaan": "SUCCESS",
     "informasi_kesalahan": null,
     "status_aktivasi_fallback": false
+    "timestamp": "2026-12-19T14:07:33.307497Z",
+    "nama_layanan": "MockAIEvaluator",
+    "nomor_percobaan": 1,
+    "status_percobaan": "FAILED",
+    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
+    "status_aktivasi_fallback": false
+  },
+  {
+    "timestamp": "2026-12-19T14:07:33.332043Z",
+    "nama_layanan": "MockAIEvaluator",
+    "nomor_percobaan": 2,
+    "status_percobaan": "FAILED",
+    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
+    "status_aktivasi_fallback": false
+  },
+  {
+    "timestamp": "2026-12-19T14:07:33.368061Z",
+    "nama_layanan": "MockAIEvaluator",
+    "nomor_percobaan": 3,
+    "status_percobaan": "FAILED",
+    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
+    "status_aktivasi_fallback": false
+  },
+  {
+    "timestamp": "2026-12-19T14:07:33.421677Z",
+    "nama_layanan": "MockAIEvaluator",
+    "nomor_percobaan": 4,
+    "status_percobaan": "FAILED",
+    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
+    "status_aktivasi_fallback": true
   }
 ]
