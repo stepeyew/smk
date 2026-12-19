@@ -252,35 +252,5 @@
     "status_percobaan": "SUCCESS",
     "informasi_kesalahan": null,
     "status_aktivasi_fallback": false
-    "timestamp": "2026-12-19T14:07:33.307497Z",
-    "nama_layanan": "MockAIEvaluator",
-    "nomor_percobaan": 1,
-    "status_percobaan": "FAILED",
-    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
-    "status_aktivasi_fallback": false
-  },
-  {
-    "timestamp": "2026-12-19T14:07:33.332043Z",
-    "nama_layanan": "MockAIEvaluator",
-    "nomor_percobaan": 2,
-    "status_percobaan": "FAILED",
-    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
-    "status_aktivasi_fallback": false
-  },
-  {
-    "timestamp": "2026-12-19T14:07:33.368061Z",
-    "nama_layanan": "MockAIEvaluator",
-    "nomor_percobaan": 3,
-    "status_percobaan": "FAILED",
-    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
-    "status_aktivasi_fallback": false
-  },
-  {
-    "timestamp": "2026-12-19T14:07:33.421677Z",
-    "nama_layanan": "MockAIEvaluator",
-    "nomor_percobaan": 4,
-    "status_percobaan": "FAILED",
-    "informasi_kesalahan": "Layanan AI Evaluator tidak dapat dijangkau (503 Service Unavailable).",
-    "status_aktivasi_fallback": true
   }
 ]
