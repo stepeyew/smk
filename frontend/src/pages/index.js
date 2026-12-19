@@ -1,82 +1,175 @@
-import Image from "next/image";
-import { Geist, Geist_Mono } from "next/font/google";
+import { useCallback, useEffect, useState } from "react";
+import Head from "next/head";
+import { api } from "@/lib/api";
+import RoomsPanel from "@/components/RoomsPanel";
+import BookingPaymentPanel from "@/components/BookingPaymentPanel";
+import ComplaintsPanel from "@/components/ComplaintsPanel";
+import AuditLogPanel from "@/components/AuditLogPanel";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const TABS = [
+  { id: "kamar", label: "Kamar" },
+  { id: "sewa", label: "Sewa & Bayar" },
+  { id: "keluhan", label: "Keluhan" },
+  { id: "audit", label: "Audit Log" },
+];
 
 export default function Home() {
+  const [activeTab, setActiveTab] = useState("kamar");
+  const [rooms, setRooms] = useState([]);
+  const [complaints, setComplaints] = useState([]);
+  const [auditLogs, setAuditLogs] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setApiError(null);
+    try {
+      const [roomsData, complaintsData, logsData] = await Promise.all([
+        api.getRooms(),
+        api.getComplaints(),
+        api.getAuditLogs(),
+      ]);
+      setRooms(Array.isArray(roomsData) ? roomsData : []);
+      setComplaints(Array.isArray(complaintsData) ? complaintsData : []);
+      setAuditLogs(logsData);
+    } catch (err) {
+      setApiError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const totalKamar = rooms.length;
+  const tersedia = rooms.filter((r) => r.status === "tersedia").length;
+  const terisi = rooms.filter((r) => r.status === "terisi").length;
+
   return (
-    <div
-      className={`${geistSans.variable} ${geistMono.variable} flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black`}
-    >
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <>
+      <Head>
+        <title>Sistem Manajemen Kos</title>
+        <meta
+          name="description"
+          content="Dashboard operasional Sistem Manajemen Kos untuk pengelolaan kamar, sewa, pembayaran, keluhan, dan audit log."
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              index.js
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+      </Head>
+
+      <div className="min-h-screen flex flex-col">
+        {/* Header */}
+        <header className="bg-white border-b border-[#e5e1d8]">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-[#1c1b18]">
+                Sistem Manajemen Kos
+              </h1>
+              <p className="text-sm text-[#6b665c]">
+                Operasional kamar, transaksi sewa, keluhan penghuni, dan audit log
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
+                  apiError
+                    ? "bg-red-50 text-red-800 border-red-200"
+                    : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    apiError ? "bg-red-600" : "bg-emerald-600"
+                  }`}
+                />
+                {apiError ? "API Terputus" : "API Terhubung"}
+              </span>
+
+              <button
+                type="button"
+                onClick={loadAll}
+                disabled={loading}
+                className="px-3 py-1.5 rounded-lg border border-[#e5e1d8] bg-[#f7f5f0] hover:bg-[#ebe6dc] text-sm font-medium text-[#1c1b18] disabled:opacity-50 cursor-pointer"
+              >
+                {loading ? "Memuat..." : "Segarkan"}
+              </button>
+            </div>
+          </div>
+
+          {/* Navigation Tabs + Reconciled Summary */}
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#e5e1d8]">
+            <nav className="flex gap-1 -mb-px" aria-label="Menu utama">
+              {TABS.map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+                      active
+                        ? "border-[#9a3412] text-[#9a3412]"
+                        : "border-transparent text-[#6b665c] hover:text-[#1c1b18]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="py-2 flex items-center gap-4 text-xs text-[#6b665c] tabular-nums">
+              <span>
+                Total: <strong className="text-[#1c1b18]">{totalKamar} kamar</strong>
+              </span>
+              <span>
+                Tersedia: <strong className="text-emerald-700">{tersedia}</strong>
+              </span>
+              <span>
+                Terisi: <strong className="text-sky-700">{terisi}</strong>
+              </span>
+              <span>
+                Keluhan: <strong className="text-[#1c1b18]">{complaints.length}</strong>
+              </span>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
+          {apiError && (
+            <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800">
+              <p className="font-medium">Gagal terhubung ke backend API</p>
+              <p className="mt-0.5 text-red-700">
+                Pastikan server FastAPI berjalan di{" "}
+                <code className="font-mono">http://localhost:8000</code> ({apiError}).
+              </p>
+            </div>
+          )}
+
+          {activeTab === "kamar" && (
+            <RoomsPanel rooms={rooms} onRefresh={loadAll} />
+          )}
+
+          {activeTab === "sewa" && (
+            <BookingPaymentPanel rooms={rooms} onRefresh={loadAll} />
+          )}
+
+          {activeTab === "keluhan" && (
+            <ComplaintsPanel
+              complaints={complaints}
+              rooms={rooms}
+              onRefresh={loadAll}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs/pages/getting-started?utm_source=create-next-app&utm_medium=default-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          )}
+
+          {activeTab === "audit" && (
+            <AuditLogPanel auditLogs={auditLogs} onRefresh={loadAll} />
+          )}
+        </main>
+      </div>
+    </>
   );
 }
