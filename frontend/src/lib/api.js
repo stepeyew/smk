@@ -18,10 +18,24 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  // Kamar
+  // 1. Autentikasi & Profil
+  login: (payload) =>
+    request("/auth/login", { method: "POST", body: JSON.stringify(payload) }),
+  getMe: (userId) => request(`/auth/me/${userId}`),
+  updateProfile: (userId, payload) =>
+    request(`/auth/profile/${userId}`, { method: "PUT", body: JSON.stringify(payload) }),
+
+  // 2. Penghuni & Penempatan Kamar
+  getUsers: () => request("/users"),
+  assignTenant: (payload) =>
+    request("/admin/assign-tenant", { method: "POST", body: JSON.stringify(payload) }),
+
+  // 3. CRUD Kamar
   getRooms: () => request("/rooms"),
   createRoom: (payload) =>
     request("/rooms", { method: "POST", body: JSON.stringify(payload) }),
+  updateRoom: (roomId, payload) =>
+    request(`/rooms/${roomId}`, { method: "PUT", body: JSON.stringify(payload) }),
   updateRoomStatus: (roomId, status) =>
     request(`/rooms/${roomId}/status`, {
       method: "PATCH",
@@ -29,18 +43,29 @@ export const api = {
     }),
   deleteRoom: (roomId) => request(`/rooms/${roomId}`, { method: "DELETE" }),
 
-  // Sewa & Pembayaran
-  createBooking: (payload) =>
-    request("/bookings", { method: "POST", body: JSON.stringify(payload) }),
-  processPayment: (payload) =>
-    request("/payments", { method: "POST", body: JSON.stringify(payload) }),
+  // 4. Tagihan & Pembayaran (Sinkron Pengelola & Penghuni)
+  sendBill: (payload) =>
+    request("/admin/send-bill", { method: "POST", body: JSON.stringify(payload) }),
+  getPayments: (userId = null) =>
+    request(userId ? `/payments?user_id=${userId}` : "/payments"),
+  payTenantBill: (paymentId, metode) =>
+    request(`/tenant/pay-bill/${paymentId}`, {
+      method: "POST",
+      body: JSON.stringify({ metode }),
+    }),
 
-  // Keluhan
-  getComplaints: () => request("/complaints"),
+  // 5. Pengaduan & Balasan
+  getComplaints: (userId = null) =>
+    request(userId ? `/complaints?user_id=${userId}` : "/complaints"),
   submitComplaint: (payload) =>
     request("/complaints", { method: "POST", body: JSON.stringify(payload) }),
+  replyComplaint: (complaintId, payload) =>
+    request(`/admin/complaints/${complaintId}/reply`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
 
-  // Audit Log
+  // 6. Audit Log
   getAuditLogs: () => request("/audit-logs"),
 };
 

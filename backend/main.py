@@ -1,13 +1,38 @@
+import hashlib
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from database import engine, Base, SessionLocal
+from models.domain_models import User
 from presentation.routes import router
 from audit_log.tracker import LogEntry, global_log_tracker
 
-# Buat tabel di PostgreSQL otomatis jika belum ada (juga bisa via Alembic)
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Sistem Manajemen Kos API", version="1.0.0")
+def hash_password(plain: str) -> str:
+    return hashlib.sha256(plain.encode("utf-8")).hexdigest()
+
+def seed_default_owner():
+    db = SessionLocal()
+    try:
+        owner = db.query(User).filter(User.username == "admin").first()
+        if not owner:
+            owner = User(
+                nama="Pemilik Kos Utama",
+                username="admin",
+                email="pemilik@kos.com",
+                no_hp="081234567890",
+                password_hash=hash_password("admin123"),
+                role="admin",
+                room_id=None,
+            )
+            db.add(owner)
+            db.commit()
+    finally:
+        db.close()
+
+seed_default_owner()
+
+app = FastAPI(title="Sistem Manajemen Kos API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -17,7 +42,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Middleware otomatis mencatat setiap request ke MemoryLogTracker & PostgreSQL
 @app.middleware("http")
 async def audit_log_middleware(request: Request, call_next):
     response = await call_next(request)
@@ -25,7 +49,7 @@ async def audit_log_middleware(request: Request, call_next):
     entry = LogEntry(
         ip_address=client_ip,
         endpoint=f"{request.method} {request.url.path}",
-        status_code=response.status_code
+        status_code=response.status_code,
     )
     db = SessionLocal()
     try:

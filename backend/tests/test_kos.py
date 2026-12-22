@@ -5,8 +5,8 @@ from sqlalchemy.orm import sessionmaker
 from pydantic import ValidationError
 
 from database import Base, get_db
-from main import app
-from models.domain_models import User, Room
+from main import app, hash_password
+from models.domain_models import User
 from data_access.repositories import PostgresRoomRepository, PostgresBookingRepository
 from business_logic.services import KosManagementService
 from business_logic.payments import CashPayment, TransferPayment, DigitalWalletPayment
@@ -15,7 +15,6 @@ from schemas.dto import RoomCreateRequest, GradingSummary
 from ai_evaluator.evaluator import MockAIEvaluator
 from retry_fallback.resilience import ResilientAIEvaluationService
 
-# Setup database SQLite sementara khusus Unit Testing
 SQLALCHEMY_TEST_URL = "sqlite:///./test_kos.db"
 engine = create_engine(SQLALCHEMY_TEST_URL, connect_args={"check_same_thread": False})
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -34,7 +33,15 @@ client = TestClient(app)
 def setup_database():
     Base.metadata.create_all(bind=engine)
     db = TestingSessionLocal()
-    db.add(User(nama="Tester", email="tester@kos.com", password_hash="hash", role="penghuni"))
+    db.add(
+        User(
+            nama="Tester",
+            username="tester01",
+            email="tester@kos.com",
+            password_hash=hash_password("pass123"),
+            role="penghuni",
+        )
+    )
     db.commit()
     db.close()
     yield
@@ -56,11 +63,9 @@ def test_booking_custom_exceptions():
     service = KosManagementService(PostgresRoomRepository(db), PostgresBookingRepository(db))
     vip_room = service.room_repo.create("V-01", "VIP", 2000000)
 
-    # Gagal karena durasi VIP < 3 bulan
     with pytest.raises(InvalidBookingDurationError):
         service.book_room(user_id=1, room_id=vip_room.id, durasi_bulan=1)
 
-    # Berhasil pesan 3 bulan, lalu gagal jika dipesan lagi karena sudah terisi
     service.book_room(user_id=1, room_id=vip_room.id, durasi_bulan=3)
     with pytest.raises(RoomUnavailableError):
         service.book_room(user_id=1, room_id=vip_room.id, durasi_bulan=3)
@@ -80,7 +85,6 @@ def test_solid_payment_polymorphism():
     room = service.room_repo.create("C-01", "Reguler", 1000000)
     booking = service.book_room(user_id=1, room_id=room.id, durasi_bulan=1)
 
-    # Tukar implementasi Cash, Transfer, & DigitalWallet tanpa ubah service
     _, res_cash = service.pay_booking(booking.id, CashPayment())
     _, res_transfer = service.pay_booking(booking.id, TransferPayment())
     _, res_ewallet = service.pay_booking(booking.id, DigitalWalletPayment())
@@ -90,8 +94,12 @@ def test_solid_payment_polymorphism():
     assert res_ewallet["total_dibayar"] == 1001000
     db.close()
 
-# 5. Pengujian API Endpoint (Materi 6)
-def test_api_endpoints():
+# 5. Pengujian API Endpoint & Login Auth (Materi 6)
+def test_api_endpoints_and_login():
+    res_login = client.post("/api/auth/login", json={"username": "tester01", "password": "pass123"})
+    assert res_login.status_code == 200
+    assert res_login.json()["user"]["username"] == "tester01"
+
     res_post = client.post("/api/rooms", json={"nomor_kamar": "D-01", "tipe": "Reguler", "harga_bulanan": 900000})
     assert res_post.status_code == 201
     res_get = client.get("/api/rooms")
@@ -100,14 +108,12 @@ def test_api_endpoints():
 
 # 6. Pengujian Retry & Fallback Service (Materi 8)
 def test_retry_and_fallback():
-    # Skenario gagal sementara -> berhasil di percobaan ke-3
     transient_eval = MockAIEvaluator(failure_mode="transient")
     resilient_ok = ResilientAIEvaluationService(transient_eval, max_retries=3, base_delay=0.01)
     summary_ok, is_fb_ok = resilient_ok.evaluate_with_resilience("AC rusak")
     assert is_fb_ok is False
     assert summary_ok.grade == "B"
 
-    # Skenario gagal permanen -> masuk Fallback Service
     perm_eval = MockAIEvaluator(failure_mode="permanent")
     resilient_fb = ResilientAIEvaluationService(perm_eval, max_retries=3, base_delay=0.01)
     summary_fb, is_fb_true = resilient_fb.evaluate_with_resilience("Listrik mati")

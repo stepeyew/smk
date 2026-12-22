@@ -15,6 +15,7 @@ const STATUS_LABELS = {
 
 export default function RoomsPanel({ rooms, onRefresh }) {
   const [filter, setFilter] = useState("semua");
+  const [editingRoom, setEditingRoom] = useState(null);
   const [nomorKamar, setNomorKamar] = useState("");
   const [tipe, setTipe] = useState("Reguler");
   const [harga, setHarga] = useState("");
@@ -32,19 +33,48 @@ export default function RoomsPanel({ rooms, onRefresh }) {
     perbaikan: rooms.filter((r) => r.status === "perbaikan").length,
   };
 
-  async function handleCreate(e) {
+  function handleStartEdit(room) {
+    setFeedback(null);
+    setEditingRoom(room);
+    setNomorKamar(room.nomor_kamar);
+    setTipe(room.tipe);
+    setHarga(String(room.harga_bulanan));
+  }
+
+  function handleCancelEdit() {
+    setEditingRoom(null);
+    setNomorKamar("");
+    setTipe("Reguler");
+    setHarga("");
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault();
     setFeedback(null);
     setSubmitting(true);
+    const payload = {
+      nomor_kamar: nomorKamar.trim(),
+      tipe,
+      harga_bulanan: Number(harga),
+    };
+
     try {
-      await api.createRoom({
-        nomor_kamar: nomorKamar.trim(),
-        tipe,
-        harga_bulanan: Number(harga),
-      });
-      setNomorKamar("");
-      setHarga("");
-      setFeedback({ type: "success", text: "Kamar baru berhasil ditambahkan." });
+      if (editingRoom) {
+        await api.updateRoom(editingRoom.id, payload);
+        setFeedback({
+          type: "success",
+          text: `Kamar ${payload.nomor_kamar} berhasil diperbarui.`,
+        });
+        handleCancelEdit();
+      } else {
+        await api.createRoom(payload);
+        setNomorKamar("");
+        setHarga("");
+        setFeedback({
+          type: "success",
+          text: "Kamar baru berhasil ditambahkan.",
+        });
+      }
       await onRefresh();
     } catch (err) {
       setFeedback({ type: "error", text: err.message });
@@ -71,6 +101,7 @@ export default function RoomsPanel({ rooms, onRefresh }) {
     setBusyId(room.id);
     try {
       await api.deleteRoom(room.id);
+      if (editingRoom?.id === room.id) handleCancelEdit();
       setFeedback({
         type: "success",
         text: `Kamar ${room.nomor_kamar} dihapus.`,
@@ -153,7 +184,12 @@ export default function RoomsPanel({ rooms, onRefresh }) {
               </thead>
               <tbody className="divide-y divide-[#e5e1d8]">
                 {filteredRooms.map((room) => (
-                  <tr key={room.id} className="hover:bg-[#faf8f5]">
+                  <tr
+                    key={room.id}
+                    className={`hover:bg-[#faf8f5] ${
+                      editingRoom?.id === room.id ? "bg-amber-50/50" : ""
+                    }`}
+                  >
                     <td className="py-3 pr-4 font-medium text-[#1c1b18] tabular-nums">
                       {room.nomor_kamar}
                       <span className="ml-2 text-xs text-[#6b665c]">#{room.id}</span>
@@ -179,7 +215,15 @@ export default function RoomsPanel({ rooms, onRefresh }) {
                         ))}
                       </select>
                     </td>
-                    <td className="py-3 text-right">
+                    <td className="py-3 text-right space-x-3">
+                      <button
+                        type="button"
+                        disabled={busyId === room.id}
+                        onClick={() => handleStartEdit(room)}
+                        className="text-xs font-medium text-sky-700 hover:text-sky-900 disabled:opacity-40 cursor-pointer"
+                      >
+                        Edit
+                      </button>
                       <button
                         type="button"
                         disabled={busyId === room.id}
@@ -197,14 +241,18 @@ export default function RoomsPanel({ rooms, onRefresh }) {
         </div>
       </section>
 
-      {/* Form Tambah Kamar */}
+      {/* Form Tambah / Edit Kamar */}
       <section className="lg:col-span-4 bg-white border border-[#e5e1d8] rounded-xl p-5">
-        <h2 className="text-lg font-semibold text-[#1c1b18]">Tambah Kamar</h2>
+        <h2 className="text-lg font-semibold text-[#1c1b18]">
+          {editingRoom ? `Edit Kamar ${editingRoom.nomor_kamar}` : "Tambah Kamar"}
+        </h2>
         <p className="text-sm text-[#6b665c] mt-0.5">
-          Daftarkan unit kamar baru ke sistem.
+          {editingRoom
+            ? "Perbarui nomor, tipe, atau harga bulanan kamar."
+            : "Daftarkan unit kamar baru ke sistem."}
         </p>
 
-        <form onSubmit={handleCreate} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
             <label
               htmlFor="nomor_kamar"
@@ -263,13 +311,29 @@ export default function RoomsPanel({ rooms, onRefresh }) {
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full py-2.5 px-4 rounded-lg bg-[#9a3412] hover:bg-[#7c2d12] text-white text-sm font-medium transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            {submitting ? "Menyimpan..." : "Simpan Kamar"}
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex-1 py-2.5 px-4 rounded-lg bg-[#9a3412] hover:bg-[#7c2d12] text-white text-sm font-medium transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {submitting
+                ? "Menyimpan..."
+                : editingRoom
+                ? "Simpan Perubahan"
+                : "Simpan Kamar"}
+            </button>
+
+            {editingRoom && (
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                className="py-2.5 px-4 rounded-lg border border-[#e5e1d8] bg-[#f7f5f0] hover:bg-[#ebe6dc] text-sm font-medium text-[#1c1b18] cursor-pointer"
+              >
+                Batal
+              </button>
+            )}
+          </div>
         </form>
       </section>
     </div>

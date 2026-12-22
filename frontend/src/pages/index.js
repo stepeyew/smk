@@ -1,49 +1,143 @@
 import { useCallback, useEffect, useState } from "react";
 import Head from "next/head";
+import Link from "next/link";
 import { api } from "@/lib/api";
+import LoginPanel from "@/components/LoginPanel";
 import RoomsPanel from "@/components/RoomsPanel";
-import BookingPaymentPanel from "@/components/BookingPaymentPanel";
-import ComplaintsPanel from "@/components/ComplaintsPanel";
+import AssignTenantPanel from "@/components/AssignTenantPanel";
+import AdminBillingPanel from "@/components/AdminBillingPanel";
+import AdminComplaintsPanel from "@/components/AdminComplaintsPanel";
+import ProfilePanel from "@/components/ProfilePanel";
 import AuditLogPanel from "@/components/AuditLogPanel";
+import TenantDashboard from "@/components/TenantDashboard";
 
-const TABS = [
+const ADMIN_TABS = [
   { id: "kamar", label: "Kamar" },
-  { id: "sewa", label: "Sewa & Bayar" },
-  { id: "keluhan", label: "Keluhan" },
+  { id: "penghuni", label: "Penempatan Penghuni" },
+  { id: "pembayaran", label: "Pembayaran Penghuni" },
+  { id: "pengaduan", label: "Pengaduan Penghuni" },
+  { id: "profil", label: "Profil" },
   { id: "audit", label: "Audit Log" },
 ];
 
 export default function Home() {
+  const [currentUser, setCurrentUser] = useState(null);
   const [activeTab, setActiveTab] = useState("kamar");
+
+  // Data Sinkron
   const [rooms, setRooms] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [complaints, setComplaints] = useState([]);
   const [auditLogs, setAuditLogs] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState(null);
 
-  const loadAll = useCallback(async () => {
+  // Pulihkan sesi login dari sessionStorage jika halaman di-refresh
+  useEffect(() => {
+    const saved = sessionStorage.getItem("smk_user");
+    if (saved) {
+      try {
+        setCurrentUser(JSON.parse(saved));
+      } catch {
+        sessionStorage.removeItem("smk_user");
+      }
+    }
+  }, []);
+
+  const loadData = useCallback(async () => {
+    if (!currentUser) return;
     setLoading(true);
     setApiError(null);
     try {
-      const [roomsData, complaintsData, logsData] = await Promise.all([
-        api.getRooms(),
-        api.getComplaints(),
-        api.getAuditLogs(),
-      ]);
-      setRooms(Array.isArray(roomsData) ? roomsData : []);
-      setComplaints(Array.isArray(complaintsData) ? complaintsData : []);
-      setAuditLogs(logsData);
+      if (currentUser.role === "admin") {
+        const [roomsData, usersData, paymentsData, complaintsData, logsData] =
+          await Promise.all([
+            api.getRooms(),
+            api.getUsers(),
+            api.getPayments(),
+            api.getComplaints(),
+            api.getAuditLogs(),
+          ]);
+        setRooms(Array.isArray(roomsData) ? roomsData : []);
+        setUsers(Array.isArray(usersData) ? usersData : []);
+        setPayments(Array.isArray(paymentsData) ? paymentsData : []);
+        setComplaints(Array.isArray(complaintsData) ? complaintsData : []);
+        setAuditLogs(logsData);
+      } else {
+        const [meData, paymentsData, complaintsData] = await Promise.all([
+          api.getMe(currentUser.id),
+          api.getPayments(currentUser.id),
+          api.getComplaints(currentUser.id),
+        ]);
+        setCurrentUser(meData);
+        sessionStorage.setItem("smk_user", JSON.stringify(meData));
+        setPayments(Array.isArray(paymentsData) ? paymentsData : []);
+        setComplaints(Array.isArray(complaintsData) ? complaintsData : []);
+      }
     } catch (err) {
       setApiError(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentUser?.id, currentUser?.role]);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    if (currentUser) {
+      loadData();
+    }
+  }, [currentUser?.id, loadData]);
 
+  function handleLoginSuccess(user) {
+    setCurrentUser(user);
+    setActiveTab("kamar");
+    sessionStorage.setItem("smk_user", JSON.stringify(user));
+  }
+
+  function handleProfileUpdated(updatedUser) {
+    const merged = { ...currentUser, ...updatedUser };
+    setCurrentUser(merged);
+    sessionStorage.setItem("smk_user", JSON.stringify(merged));
+    loadData();
+  }
+
+  function handleLogout() {
+    setCurrentUser(null);
+    sessionStorage.removeItem("smk_user");
+  }
+
+  // 1. Jika belum login -> tampilkan halaman Login
+  if (!currentUser) {
+    return (
+      <>
+        <Head>
+          <title>Login — Sistem Manajemen Kos</title>
+        </Head>
+        <LoginPanel onLoginSuccess={handleLoginSuccess} />
+      </>
+    );
+  }
+
+  // 2. Jika login sebagai Penghuni -> tampilkan Dashboard Khusus Penghuni
+  if (currentUser.role === "penghuni") {
+    return (
+      <>
+        <Head>
+          <title>Portal Penghuni — Sistem Manajemen Kos</title>
+        </Head>
+        <TenantDashboard
+          user={currentUser}
+          payments={payments}
+          complaints={complaints}
+          onRefresh={loadData}
+          onProfileUpdated={handleProfileUpdated}
+          onLogout={handleLogout}
+        />
+      </>
+    );
+  }
+
+  // 3. Jika login sebagai Pemilik/Pengelola Kos (admin) -> tampilkan Dashboard Pengelola
   const totalKamar = rooms.length;
   const tersedia = rooms.filter((r) => r.status === "tersedia").length;
   const terisi = rooms.filter((r) => r.status === "terisi").length;
@@ -51,27 +145,33 @@ export default function Home() {
   return (
     <>
       <Head>
-        <title>Sistem Manajemen Kos</title>
-        <meta
-          name="description"
-          content="Dashboard operasional Sistem Manajemen Kos untuk pengelolaan kamar, sewa, pembayaran, keluhan, dan audit log."
-        />
+        <title>Dashboard Pengelola — Sistem Manajemen Kos</title>
       </Head>
 
-      <div className="min-h-screen flex flex-col">
-        {/* Header */}
+      <div className="min-h-screen flex flex-col bg-[#f7f5f0]">
+        {/* Header Pengelola */}
         <header className="bg-white border-b border-[#e5e1d8]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className="text-xl font-semibold tracking-tight text-[#1c1b18]">
-                Sistem Manajemen Kos
+                Sistem Manajemen Kos — Pengelola
               </h1>
               <p className="text-sm text-[#6b665c]">
-                Operasional kamar, transaksi sewa, keluhan penghuni, dan audit log
+                Selamat datang, <strong className="text-[#1c1b18]">{currentUser.nama}</strong>
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link href="/csr" className="text-xs text-[#6b665c] hover:underline">
+                CSR
+              </Link>
+              <Link href="/ssr" className="text-xs text-[#6b665c] hover:underline">
+                SSR
+              </Link>
+              <Link href="/monitoring" className="text-xs text-[#6b665c] hover:underline">
+                WebSocket
+              </Link>
+
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
                   apiError
@@ -89,26 +189,34 @@ export default function Home() {
 
               <button
                 type="button"
-                onClick={loadAll}
+                onClick={loadData}
                 disabled={loading}
                 className="px-3 py-1.5 rounded-lg border border-[#e5e1d8] bg-[#f7f5f0] hover:bg-[#ebe6dc] text-sm font-medium text-[#1c1b18] disabled:opacity-50 cursor-pointer"
               >
                 {loading ? "Memuat..." : "Segarkan"}
               </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="px-3.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 text-sm font-medium cursor-pointer"
+              >
+                Logout
+              </button>
             </div>
           </div>
 
-          {/* Navigation Tabs + Reconciled Summary */}
+          {/* Navigation Tabs & Ringkasan */}
           <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#e5e1d8]">
-            <nav className="flex gap-1 -mb-px" aria-label="Menu utama">
-              {TABS.map((tab) => {
+            <nav className="flex flex-wrap gap-1 -mb-px" aria-label="Menu pengelola">
+              {ADMIN_TABS.map((tab) => {
                 const active = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+                    className={`px-3.5 py-3 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                       active
                         ? "border-[#9a3412] text-[#9a3412]"
                         : "border-transparent text-[#6b665c] hover:text-[#1c1b18]"
@@ -150,23 +258,41 @@ export default function Home() {
           )}
 
           {activeTab === "kamar" && (
-            <RoomsPanel rooms={rooms} onRefresh={loadAll} />
+            <RoomsPanel rooms={rooms} onRefresh={loadData} />
           )}
 
-          {activeTab === "sewa" && (
-            <BookingPaymentPanel rooms={rooms} onRefresh={loadAll} />
-          )}
-
-          {activeTab === "keluhan" && (
-            <ComplaintsPanel
-              complaints={complaints}
+          {activeTab === "penghuni" && (
+            <AssignTenantPanel
               rooms={rooms}
-              onRefresh={loadAll}
+              users={users}
+              onRefresh={loadData}
+            />
+          )}
+
+          {activeTab === "pembayaran" && (
+            <AdminBillingPanel
+              users={users}
+              payments={payments}
+              onRefresh={loadData}
+            />
+          )}
+
+          {activeTab === "pengaduan" && (
+            <AdminComplaintsPanel
+              complaints={complaints}
+              onRefresh={loadData}
+            />
+          )}
+
+          {activeTab === "profil" && (
+            <ProfilePanel
+              user={currentUser}
+              onProfileUpdated={handleProfileUpdated}
             />
           )}
 
           {activeTab === "audit" && (
-            <AuditLogPanel auditLogs={auditLogs} onRefresh={loadAll} />
+            <AuditLogPanel auditLogs={auditLogs} onRefresh={loadData} />
           )}
         </main>
       </div>

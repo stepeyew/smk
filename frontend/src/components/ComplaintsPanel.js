@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 const GRADE_STYLES = {
@@ -8,14 +8,20 @@ const GRADE_STYLES = {
   D: "bg-stone-100 text-stone-700 border-stone-200",
 };
 
-export default function ComplaintsPanel({ complaints, rooms, onRefresh }) {
-  const [userId, setUserId] = useState("1");
+export default function ComplaintsPanel({ complaints, rooms, users = [], onRefresh }) {
+  const [userId, setUserId] = useState("");
   const [roomId, setRoomId] = useState("");
   const [deskripsi, setDeskripsi] = useState("");
   const [failureMode, setFailureMode] = useState("none");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [lastResult, setLastResult] = useState(null);
+
+  useEffect(() => {
+    if (users.length > 0 && !userId) {
+      setUserId(String(users[0].id));
+    }
+  }, [users, userId]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -69,6 +75,7 @@ export default function ComplaintsPanel({ complaints, rooms, onRefresh }) {
           ) : (
             complaints.map((c) => {
               const isFallback = c.is_fallback === "true" || c.is_fallback === true;
+              const owner = users.find((u) => u.id === c.user_id);
               return (
                 <article
                   key={c.id}
@@ -80,7 +87,7 @@ export default function ComplaintsPanel({ complaints, rooms, onRefresh }) {
                         Keluhan #{c.id}
                       </span>
                       <span className="text-[#6b665c] tabular-nums">
-                        · Kamar #{c.room_id} · Penghuni #{c.user_id}
+                        · Kamar #{c.room_id} · {owner ? owner.nama : `Penghuni #${c.user_id}`}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -127,17 +134,22 @@ export default function ComplaintsPanel({ complaints, rooms, onRefresh }) {
                 htmlFor="complaint_user_id"
                 className="block text-sm font-medium text-[#1c1b18] mb-1"
               >
-                ID Penghuni
+                Penghuni
               </label>
-              <input
+              <select
                 id="complaint_user_id"
-                type="number"
                 required
-                min={1}
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#e5e1d8] bg-white text-sm tabular-nums focus:outline-none focus:border-[#9a3412]"
-              />
+                className="w-full px-3 py-2 rounded-lg border border-[#e5e1d8] bg-white text-sm focus:outline-none focus:border-[#9a3412]"
+              >
+                <option value="">-- Pilih --</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    #{u.id} — {u.nama}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -205,7 +217,7 @@ export default function ComplaintsPanel({ complaints, rooms, onRefresh }) {
 
           <button
             type="submit"
-            disabled={submitting || !roomId}
+            disabled={submitting || !roomId || !userId}
             className="w-full py-2.5 px-4 rounded-lg bg-[#9a3412] hover:bg-[#7c2d12] text-white text-sm font-medium transition-colors disabled:opacity-50 cursor-pointer"
           >
             {submitting ? "Mengevaluasi..." : "Kirim & Evaluasi"}

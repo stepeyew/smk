@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, formatRupiah } from "@/lib/api";
 
-export default function BookingPaymentPanel({ rooms, onRefresh }) {
+export default function BookingPaymentPanel({ rooms, users = [], onRefresh }) {
   const availableRooms = rooms.filter((r) => r.status === "tersedia");
 
-  const [userId, setUserId] = useState("1");
+  const [userId, setUserId] = useState("");
   const [roomId, setRoomId] = useState("");
   const [durasi, setDurasi] = useState("1");
   const [bookingLoading, setBookingLoading] = useState(false);
@@ -16,6 +16,12 @@ export default function BookingPaymentPanel({ rooms, onRefresh }) {
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentResult, setPaymentResult] = useState(null);
   const [paymentError, setPaymentError] = useState(null);
+
+  useEffect(() => {
+    if (users.length > 0 && !userId) {
+      setUserId(String(users[0].id));
+    }
+  }, [users, userId]);
 
   const selectedRoom = rooms.find((r) => String(r.id) === String(roomId));
   const estimatedTotal = selectedRoom
@@ -70,7 +76,7 @@ export default function BookingPaymentPanel({ rooms, onRefresh }) {
       <section className="bg-white border border-[#e5e1d8] rounded-xl p-5">
         <h2 className="text-lg font-semibold text-[#1c1b18]">Buat Sewa Kamar</h2>
         <p className="text-sm text-[#6b665c] mt-0.5">
-          Pilih kamar yang tersedia dan durasi sewa (1–24 bulan).
+          Pilih penghuni, kamar yang tersedia, dan durasi sewa (1–24 bulan).
         </p>
 
         <form onSubmit={handleBooking} className="mt-4 space-y-4">
@@ -80,17 +86,22 @@ export default function BookingPaymentPanel({ rooms, onRefresh }) {
                 htmlFor="booking_user_id"
                 className="block text-sm font-medium text-[#1c1b18] mb-1"
               >
-                ID Penghuni
+                Penghuni
               </label>
-              <input
+              <select
                 id="booking_user_id"
-                type="number"
                 required
-                min={1}
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#e5e1d8] bg-white text-sm tabular-nums focus:outline-none focus:border-[#9a3412]"
-              />
+                className="w-full px-3 py-2 rounded-lg border border-[#e5e1d8] bg-white text-sm focus:outline-none focus:border-[#9a3412]"
+              >
+                <option value="">-- Pilih penghuni --</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    #{u.id} — {u.nama}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -147,7 +158,7 @@ export default function BookingPaymentPanel({ rooms, onRefresh }) {
 
           <button
             type="submit"
-            disabled={bookingLoading || !roomId}
+            disabled={bookingLoading || !roomId || !userId}
             className="w-full py-2.5 px-4 rounded-lg bg-[#9a3412] hover:bg-[#7c2d12] text-white text-sm font-medium transition-colors disabled:opacity-50 cursor-pointer"
           >
             {bookingLoading ? "Memproses..." : "Buat Booking"}
@@ -244,7 +255,15 @@ export default function BookingPaymentPanel({ rooms, onRefresh }) {
             <p className="font-medium">
               Pembayaran berhasil (#{paymentResult.payment_id})
             </p>
-            <p>{paymentResult.detail}</p>
+            {typeof paymentResult.detail === "object" ? (
+              <p className="text-xs">
+                Kode: <code className="font-mono">{paymentResult.detail.kode_transaksi}</code> ·{" "}
+                {paymentResult.detail.metode} · Total:{" "}
+                <strong>{formatRupiah(paymentResult.detail.total_dibayar)}</strong>
+              </p>
+            ) : (
+              <p>{paymentResult.detail}</p>
+            )}
           </div>
         )}
       </section>
