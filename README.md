@@ -1,59 +1,56 @@
 # Sistem Manajemen Kos (SMK)
 
-Aplikasi web untuk pengelolaan operasional kos, meliputi manajemen kamar, transaksi sewa dan pembayaran, penanganan keluhan penghuni dengan AI Evaluator (retry & fallback), serta pencatatan audit log.
+Aplikasi web terintegrasi untuk mengelola ketersediaan kamar kos, pemesanan sewa, pembayaran, evaluasi otomatis pengaduan fasilitas berbasis AI, serta pemantauan aktivitas secara real-time.
+
+## Pembagian Tugas Kelompok
+* **Anggota 1 (Backend & Database):** Arsitektur berlapis (*Layered Architecture*), prinsip SOLID, PostgreSQL + SQLAlchemy + Alembic, Audit Log (`namedtuple`, `Counter`, `defaultdict`, `set`), REST API FastAPI, AI Evaluator, Retry & Fallback, Unit Testing (`pytest`), serta GitHub Actions CI/CD.
+* **Anggota 2 (Frontend & Real-Time):** Antarmuka Next.js (Dashboard, Manajemen Data, Detail Data), implementasi perbandingan CSR (`/csr`) & SSR (`/ssr`), server WebSocket real-time (`Node.js`), serta pengujian performa Chrome Lighthouse.
 
 ## Struktur Proyek
-
 ```text
 smk/
-├── backend/          # REST API dengan FastAPI, SQLAlchemy, dan PostgreSQL
-├── frontend/         # Dashboard operasional dengan Next.js dan Tailwind CSS
-└── .env              # Konfigurasi environment (DATABASE_URL, dll.)
+├── backend/                # FastAPI, SOLID, Layered Architecture, Alembic, Pytest
+├── frontend/               # Next.js (Dashboard, /csr, /ssr, Live Monitoring)
+├── websocket-server/       # Node.js WebSocket server (setInterval 5s)
+├── docs/                   # PRD.md, API-Documentation.md, UseCase.png, ClassDiagram.png, ERD.png
+├── logs/                   # Structured JSON log untuk Retry & Fallback
+└── .github/workflows/      # GitHub Actions CI/CD pipeline
 ```
 
-## Prasyarat
+## Cara Menjalankan Aplikasi Secara Lokal
 
-- **Python** 3.13+ (atau sesuai virtual environment di `backend/.venv`)
-- **Node.js** 18+ dan `npm`
-- **PostgreSQL** (misalnya Supabase) yang dikonfigurasi pada file `.env` di root proyek:
-  ```env
-  DATABASE_URL=postgresql://user:password@host:port/dbname
-  ```
-
-## Cara Menjalankan
-
-### 1. Backend (FastAPI)
-
-Masuk ke folder `backend/`, instal dependensi (jika belum), lalu jalankan server:
-
-```powershell
+### 1. Backend (FastAPI & PostgreSQL)
+```bash
 cd backend
-.\.venv\Scripts\pip.exe install -r requirements.txt
-.\.venv\Scripts\uvicorn.exe main:app --reload
+pip install -r requirements.txt
+# Pastikan file .env sudah diisi DATABASE_URL dan SECRET_TOKEN
+uvicorn main:app --reload
 ```
+Akses Swagger UI: `http://localhost:8000/docs`
 
-Backend akan berjalan di `http://localhost:8000` (dokumentasi Swagger tersedia di `http://localhost:8000/docs`).
+### 2. WebSocket Server (Node.js)
+```bash
+cd websocket-server
+npm install
+node server.js
+```
+Server berjalan di `ws://localhost:8080`
 
-> **Catatan:** Jika database masih kosong, buat minimal satu data penghuni (`User` ID `1`) agar transaksi sewa dan keluhan dapat disimpan:
-> ```powershell
-> .\.venv\Scripts\python.exe -c "from database import SessionLocal; from models.domain_models import User; db = SessionLocal(); db.add(User(id=1, nama='Penghuni Demo', email='penghuni1@kos.id', password_hash='demo', role='penghuni')); db.commit()"
-> ```
-
-### 2. Frontend (Next.js)
-
-Buka terminal baru, masuk ke folder `frontend/`, lalu jalankan development server:
-
-```powershell
+### 3. Frontend (Next.js)
+```bash
 cd frontend
 npm install
 npm run dev
 ```
+Akses aplikasi web: `http://localhost:3000` (Halaman perbandingan: `/csr`, `/ssr`, `/monitoring`)
 
-Frontend akan berjalan di `http://localhost:3000` dan terhubung otomatis ke `http://localhost:8000/api` (dapat diubah melalui variabel `NEXT_PUBLIC_API_URL` di `frontend/.env.local`).
+## Hasil Pengujian Performa Lighthouse (Fast 3G)
 
-## Fitur Utama
+| Metrik | CSR (`/csr`) | SSR (`/ssr`) |
+| :--- | :--- | :--- |
+| **First Contentful Paint (FCP)** | ... s | ... s |
+| **Largest Contentful Paint (LCP)** | ... s | ... s |
+| **Performance Score** | ... | ... |
 
-- **Manajemen Kamar**: Tambah kamar (`Reguler` / `VIP`), filter berdasarkan status (`tersedia`, `terisi`, `perbaikan`), ubah status, dan hapus kamar.
-- **Sewa & Pembayaran**: Buat transaksi sewa kamar (validasi minimal 3 bulan untuk tipe `VIP`) dan proses pembayaran (`transfer`, `ewallet`, `cash`).
-- **Keluhan Penghuni**: Kirim keluhan dengan evaluasi prioritas otomatis (`Grade A–D`) serta simulasi mode ketahanan (`none`, `transient`, `permanent` fallback).
-- **Audit Log**: Ringkasan aktivitas endpoint yang tercatat otomatis oleh middleware backend.
+**Analisis Perbandingan:**
+Halaman `/ssr` merender struktur HTML beserta daftar kamar langsung di sisi server sehingga elemen utama tampil lebih cepat tanpa menunggu *round-trip* JavaScript `fetch()` di browser seperti pada halaman `/csr`.
