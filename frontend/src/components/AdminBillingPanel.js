@@ -2,13 +2,14 @@ import { useState } from "react";
 import { api, formatRupiah } from "@/lib/api";
 
 export default function AdminBillingPanel({ users, payments, onRefresh }) {
-  const tenants = users.filter((u) => u.role === "penghuni");
+  const tenants = users.filter((u) => u.role === "penghuni" && u.status_akun !== "keluar");
 
   const [tenantId, setTenantId] = useState("");
   const [bulanTagihan, setBulanTagihan] = useState("");
   const [jatuhTempo, setJatuhTempo] = useState("");
   const [nominalOverride, setNominalOverride] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [busyId, setBusyId] = useState(null);
   const [feedback, setFeedback] = useState(null);
 
   async function handleSendBill(e) {
@@ -38,6 +39,25 @@ export default function AdminBillingPanel({ users, payments, onRefresh }) {
     }
   }
 
+  async function handleDeleteBill(bill) {
+    const konfirmasi = window.confirm(
+      `Hapus tagihan "${bill.bulan_tagihan}" milik ${bill.penghuni_nama}?`
+    );
+    if (!konfirmasi) return;
+
+    setFeedback(null);
+    setBusyId(bill.id);
+    try {
+      const res = await api.deleteBill(bill.id);
+      setFeedback({ type: "success", text: res.message });
+      await onRefresh();
+    } catch (err) {
+      setFeedback({ type: "error", text: err.message });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Daftar Status Pembayaran Penghuni */}
@@ -64,7 +84,8 @@ export default function AdminBillingPanel({ users, payments, onRefresh }) {
                   <th className="py-2.5 pr-3 font-medium">Periode</th>
                   <th className="py-2.5 pr-3 font-medium">Jatuh Tempo</th>
                   <th className="py-2.5 pr-3 font-medium">Nominal</th>
-                  <th className="py-2.5 font-medium">Status</th>
+                  <th className="py-2.5 pr-3 font-medium">Status</th>
+                  <th className="py-2.5 text-right font-medium">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e5e1d8]">
@@ -79,7 +100,7 @@ export default function AdminBillingPanel({ users, payments, onRefresh }) {
                     <td className="py-3 pr-3 tabular-nums font-medium text-[#1c1b18]">
                       {formatRupiah(p.jumlah_bayar)}
                     </td>
-                    <td className="py-3">
+                    <td className="py-3 pr-3">
                       {p.status_bayar === "lunas" ? (
                         <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
                           Lunas ({p.metode_bayar})
@@ -88,6 +109,20 @@ export default function AdminBillingPanel({ users, payments, onRefresh }) {
                         <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-800 border border-red-200">
                           Perlu Dibayar
                         </span>
+                      )}
+                    </td>
+                    <td className="py-3 text-right">
+                      {p.status_bayar !== "lunas" ? (
+                        <button
+                          type="button"
+                          disabled={busyId === p.id}
+                          onClick={() => handleDeleteBill(p)}
+                          className="text-xs font-medium text-red-700 hover:text-red-900 disabled:opacity-40 cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      ) : (
+                        <span className="text-xs text-[#6b665c]">Terkunci</span>
                       )}
                     </td>
                   </tr>

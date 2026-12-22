@@ -23,6 +23,15 @@ export default function RoomsPanel({ rooms, onRefresh }) {
   const [busyId, setBusyId] = useState(null);
   const [feedback, setFeedback] = useState(null);
 
+  const formattedRoomInput = nomorKamar.trim().toUpperCase();
+  const isRoomNumberTaken =
+    formattedRoomInput.length > 0 &&
+    rooms.some(
+      (r) =>
+        r.nomor_kamar.toUpperCase() === formattedRoomInput &&
+        r.id !== editingRoom?.id
+    );
+
   const filteredRooms =
     filter === "semua" ? rooms : rooms.filter((r) => r.status === filter);
 
@@ -51,9 +60,26 @@ export default function RoomsPanel({ rooms, onRefresh }) {
   async function handleSubmit(e) {
     e.preventDefault();
     setFeedback(null);
+
+    if (!/^[A-Z]+-\d{2,}$/.test(formattedRoomInput)) {
+      setFeedback({
+        type: "error",
+        text: 'Format nomor kamar tidak valid. Harus dalam bentuk contoh "A-01" (gunakan tanda hubung, misal A-01 atau B-02).',
+      });
+      return;
+    }
+
+    if (isRoomNumberTaken) {
+      setFeedback({
+        type: "error",
+        text: `Nomor kamar "${formattedRoomInput}" sudah terdaftar! Gunakan nomor kamar lain.`,
+      });
+      return;
+    }
+
     setSubmitting(true);
     const payload = {
-      nomor_kamar: nomorKamar.trim(),
+      nomor_kamar: formattedRoomInput,
       tipe,
       harga_bulanan: Number(harga),
     };
@@ -202,11 +228,18 @@ export default function RoomsPanel({ rooms, onRefresh }) {
                       <select
                         aria-label={`Ubah status kamar ${room.nomor_kamar}`}
                         value={room.status}
-                        disabled={busyId === room.id}
+                        disabled={busyId === room.id || Boolean(room.penghuni_nama)}
                         onChange={(e) => handleStatusChange(room.id, e.target.value)}
-                        className={`px-2.5 py-1 rounded-md border text-xs font-medium cursor-pointer ${
-                          STATUS_STYLES[room.status] || "bg-stone-100 text-stone-800"
-                        }`}
+                        title={
+                          room.penghuni_nama
+                            ? `Sedang dihuni oleh ${room.penghuni_nama}`
+                            : "Ubah status kamar"
+                        }
+                        className={`px-2.5 py-1 rounded-md border text-xs font-medium ${
+                          room.penghuni_nama
+                            ? "opacity-75 cursor-not-allowed"
+                            : "cursor-pointer"
+                        } ${STATUS_STYLES[room.status] || "bg-stone-100 text-stone-800"}`}
                       >
                         {Object.entries(STATUS_LABELS).map(([val, label]) => (
                           <option key={val} value={val}>
@@ -264,13 +297,22 @@ export default function RoomsPanel({ rooms, onRefresh }) {
               id="nomor_kamar"
               type="text"
               required
-              minLength={2}
+              minLength={3}
               maxLength={10}
               placeholder="Contoh: A-01"
               value={nomorKamar}
               onChange={(e) => setNomorKamar(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-[#e5e1d8] bg-white text-sm focus:outline-none focus:border-[#9a3412]"
+              className={`w-full px-3 py-2 rounded-lg border text-sm font-medium focus:outline-none transition-colors ${
+                isRoomNumberTaken
+                  ? "border-red-500 bg-red-50 text-red-700"
+                  : "border-[#e5e1d8] bg-white text-[#1c1b18] focus:border-[#9a3412]"
+              }`}
             />
+            {isRoomNumberTaken && (
+              <p className="text-xs text-red-600 mt-1 font-medium">
+                Nomor kamar &ldquo;{formattedRoomInput}&rdquo; sudah terdaftar!
+              </p>
+            )}
           </div>
 
           <div>
@@ -314,7 +356,7 @@ export default function RoomsPanel({ rooms, onRefresh }) {
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || isRoomNumberTaken}
               className="flex-1 py-2.5 px-4 rounded-lg bg-[#9a3412] hover:bg-[#7c2d12] text-white text-sm font-medium transition-colors disabled:opacity-50 cursor-pointer"
             >
               {submitting
@@ -339,3 +381,4 @@ export default function RoomsPanel({ rooms, onRefresh }) {
     </div>
   );
 }
+

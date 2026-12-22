@@ -12,6 +12,7 @@ from schemas.dto import (
     RoomCreateRequest,
     RoomStatusUpdate,
     AssignTenantRequest,
+    UpdateTenantRequest,
     BookingCreateRequest,
     SendBillRequest,
     PayBillRequest,
@@ -44,11 +45,12 @@ def get_kos_service(db: Session = Depends(get_db)) -> KosManagementService:
 @router.post("/auth/login", status_code=status.HTTP_200_OK)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == payload.username).first()
-    if not user or user.password_hash != hash_password(payload.password):
+    if not user or user.status_akun == "keluar" or user.password_hash != hash_password(payload.password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Username atau password salah.",
+            detail="Username atau password salah, atau akun sudah tidak aktif.",
         )
+
     room_info = None
     if user.room_id:
         room = db.query(Room).filter(Room.id == user.room_id).first()
@@ -140,6 +142,20 @@ def list_users(db: Session = Depends(get_db)):
     result = []
     for u in users:
         room = db.query(Room).filter(Room.id == u.room_id).first() if u.room_id else None
+        
+        # Jika penghuni sudah keluar (room_id = None), cari kamar terakhir dari riwayat booking
+        riwayat_kamar = room.nomor_kamar if room else None
+        if not riwayat_kamar and u.role == "penghuni":
+            last_booking = (
+                db.query(Booking)
+                .filter(Booking.user_id == u.id)
+                .order_by(Booking.id.desc())
+                .first()
+            )
+            if last_booking:
+                last_room = db.query(Room).filter(Room.id == last_booking.room_id).first()
+                riwayat_kamar = last_room.nomor_kamar if last_room else None
+
         result.append({
             "id": u.id,
             "nama": u.nama,
@@ -147,8 +163,9 @@ def list_users(db: Session = Depends(get_db)):
             "email": u.email,
             "no_hp": u.no_hp,
             "role": u.role,
+            "status_akun": u.status_akun or "aktif",
             "room_id": u.room_id,
-            "nomor_kamar": room.nomor_kamar if room else None,
+            "nomor_kamar": riwayat_kamar,
         })
     return result
 
@@ -201,10 +218,54 @@ def assign_tenant_to_room(
     }
 
 # ==========================================
+# 3. CRUD PENGHUNI
+# ==========================================
+@router.put("/admin/tenants/{tenant_id}", status_code=status.HTTP_200_OK)
+def update_tenant(tenant_id: int, payload: UpdateTenantRequest, db: Session = Depends(get_db)):
+    tenant = db.query(User).filter(User.id == tenant_id, User.role == "penghuni").first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Data penghuni tidak ditemukan.")
+
+    duplicate = db.query(User).filter(User.username == payload.username.strip(), User.id != tenant_id).first()
+    if duplicate:
+        raise HTTPException(status_code=400, detail=f"Username '{payload.username}' sudah digunakan.")
+
+    if payload.room_id and payload.room_id != tenant.room_id:
+        new_room = db.query(Room).filter(Room.id == payload.room_id).first()
+        if not new_room:
+            raise HTTPException(status_code=404, detail="Kamar tujuan tidak ditemukan.")
+        if new_room.status != "tersedia":
+            raise HTTPException(status_code=400, detail=f"Kamar {new_room.nomor_kamar} sedang {new_room.status}.")
+
+        if tenant.room_id:
+            old_room = db.query(Room).filter(Room.id == tenant.room_id).first()
+            if old_room:
+                old_room.status = "tersedia"
+
+        new_room.status = "terisi"
+        tenant.room_id = new_room.id
+
+    tenant.nama = payload.nama.strip()
+    tenant.username = payload.username.strip()
+    tenant.no_hp = payload.no_hp.strip()
+    if payload.password_baru and payload.password_baru.strip():
+        tenant.password_hash = hash_password(payload.password_baru.strip())
+
+    db.commit()
+    db.refresh(tenant)
+    return {"message": f"Data penghuni {tenant.nama} berhasil diperbarui."}
+
+# ==========================================
 # 3. CRUD KAMAR
 # ==========================================
 @router.post("/rooms", status_code=status.HTTP_201_CREATED)
 def create_room(payload: RoomCreateRequest, db: Session = Depends(get_db)):
+    existing = db.query(Room).filter(Room.nomor_kamar == payload.nomor_kamar).first()
+    if existing:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nomor kamar '{payload.nomor_kamar}' sudah terdaftar.",
+        )
     repo = PostgresRoomRepository(db)
     return repo.create(payload.nomor_kamar, payload.tipe, payload.harga_bulanan, payload.deskripsi)
 
@@ -213,7 +274,11 @@ def list_rooms(db: Session = Depends(get_db)):
     rooms = PostgresRoomRepository(db).get_all()
     result = []
     for r in rooms:
-        penghuni = db.query(User).filter(User.room_id == r.id, User.role == "penghuni").first()
+        penghuni = (
+            db.query(User)
+            .filter(User.room_id == r.id, User.role == "penghuni", User.status_akun == "aktif")
+            .first()
+        )
         result.append({
             "id": r.id,
             "nomor_kamar": r.nomor_kamar,
@@ -232,6 +297,14 @@ def update_room(room_id: int, payload: RoomCreateRequest, db: Session = Depends(
     room = repo.get_by_id(room_id)
     if not room:
         raise HTTPException(status_code=404, detail="Kamar tidak ditemukan")
+
+    duplicate = db.query(Room).filter(Room.nomor_kamar == payload.nomor_kamar, Room.id != room_id).first()
+    if duplicate:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Nomor kamar '{payload.nomor_kamar}' sudah digunakan kamar lain.",
+        )
+
     room.nomor_kamar = payload.nomor_kamar
     room.tipe = payload.tipe
     room.harga_bulanan = payload.harga_bulanan
@@ -246,7 +319,20 @@ def update_room_status(room_id: int, payload: RoomStatusUpdate, db: Session = De
     room = repo.get_by_id(room_id)
     if not room:
         raise HTTPException(status_code=404, detail="Kamar tidak ditemukan")
+
+    active_tenant = (
+        db.query(User)
+        .filter(User.room_id == room_id, User.role == "penghuni", User.status_akun == "aktif")
+        .first()
+    )
+    if active_tenant and payload.status in ["tersedia", "perbaikan"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Kamar {room.nomor_kamar} sedang ditempati oleh {active_tenant.nama}. Lakukan Check-Out penghuni terlebih dahulu sebelum mengubah status kamar.",
+        )
+
     return repo.update_status(room, payload.status)
+
 
 @router.delete("/rooms/{room_id}", status_code=status.HTTP_200_OK)
 def delete_room(room_id: int, db: Session = Depends(get_db)):
@@ -254,8 +340,49 @@ def delete_room(room_id: int, db: Session = Depends(get_db)):
     room = repo.get_by_id(room_id)
     if not room:
         raise HTTPException(status_code=404, detail="Kamar tidak ditemukan")
+
+    # Cek apakah kamar masih ditempati penghuni atau memiliki riwayat sewa/pengaduan
+    has_tenant = db.query(User).filter(User.room_id == room_id).first()
+    has_booking = db.query(Booking).filter(Booking.room_id == room_id).first()
+    has_complaint = db.query(Complaint).filter(Complaint.room_id == room_id).first()
+
+    if has_tenant or has_booking or has_complaint:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Kamar {room.nomor_kamar} tidak dapat dihapus karena masih ditempati penghuni atau memiliki riwayat sewa/keluhan.",
+        )
+
     repo.delete(room)
     return {"message": f"Kamar {room.nomor_kamar} berhasil dihapus"}
+
+@router.post("/admin/checkout-tenant/{tenant_id}", status_code=status.HTTP_200_OK)
+def checkout_tenant(tenant_id: int, db: Session = Depends(get_db)):
+    tenant = db.query(User).filter(User.id == tenant_id, User.role == "penghuni").first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Data penghuni tidak ditemukan.")
+
+    kamar_lama = "-"
+    if tenant.room_id:
+        room = db.query(Room).filter(Room.id == tenant.room_id).first()
+        if room:
+            kamar_lama = room.nomor_kamar
+            room.status = "tersedia"
+
+    # Tandai booking aktif menjadi selesai
+    active_bookings = db.query(Booking).filter(Booking.user_id == tenant.id, Booking.status_sewa == "aktif").all()
+    for b in active_bookings:
+        b.status_sewa = "selesai"
+
+    # Nonaktifkan akun login penghuni & bebaskan username agar bisa dipakai ulang jika perlu
+    tenant.status_akun = "keluar"
+    tenant.username = f"keluar_{tenant.id}_{tenant.username}"
+    tenant.room_id = None
+
+    db.commit()
+    return {
+        "message": f"Penghuni {tenant.nama} telah check-out dari Kamar {kamar_lama}. Akun login dinonaktifkan dan kamar kembali tersedia."
+    }
+
 
 # ==========================================
 # 4. SEWA, KIRIM TAGIHAN & PEMBAYARAN (SINKRON)
@@ -307,6 +434,21 @@ def send_bill_to_tenant(payload: SendBillRequest, db: Session = Depends(get_db))
     db.refresh(bill)
     return {"message": f"Tagihan berhasil dikirim ke {tenant.nama}.", "bill_id": bill.id}
 
+@router.delete("/admin/bills/{payment_id}", status_code=status.HTTP_200_OK)
+def delete_unpaid_bill(payment_id: int, db: Session = Depends(get_db)):
+    bill = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not bill:
+        raise HTTPException(status_code=404, detail="Data tagihan tidak ditemukan.")
+    if bill.status_bayar == "lunas":
+        raise HTTPException(
+            status_code=400,
+            detail="Tagihan yang sudah berstatus LUNAS tidak dapat dihapus demi menjaga integritas laporan keuangan.",
+        )
+    db.delete(bill)
+    db.commit()
+    return {"message": f"Tagihan '{bill.bulan_tagihan}' berhasil dibatalkan dan dihapus."}
+
+
 @router.get("/payments", status_code=status.HTTP_200_OK)
 def list_all_payments(user_id: int = None, db: Session = Depends(get_db)):
     payments = db.query(Payment).order_by(Payment.id.desc()).all()
@@ -349,7 +491,7 @@ def pay_tenant_bill(payment_id: int, payload: PayBillRequest, db: Session = Depe
     trx_result = payment_strategies[payload.metode].process_payment(bill.jumlah_bayar)
 
     bill.kode_transaksi = trx_result["kode_transaksi"]
-    bill.jumlah_bayar = trx_result["total_dibayar"]
+    bill.jumlah_bayar = trx_result["tagihan_pokok"]  # Tetap Rp 1.500.000 untuk pemilik kos
     bill.metode_bayar = trx_result["metode"]
     bill.status_bayar = "lunas"
     bill.tanggal_bayar = datetime.utcnow()

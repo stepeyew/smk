@@ -10,6 +10,8 @@ import AdminComplaintsPanel from "@/components/AdminComplaintsPanel";
 import ProfilePanel from "@/components/ProfilePanel";
 import AuditLogPanel from "@/components/AuditLogPanel";
 import TenantDashboard from "@/components/TenantDashboard";
+import RevenueChartPanel from "@/components/RevenueChartPanel";
+
 
 const ADMIN_TABS = [
   { id: "kamar", label: "Kamar" },
@@ -257,9 +259,13 @@ export default function Home() {
             </div>
           )}
 
-          {activeTab === "kamar" && (
-            <RoomsPanel rooms={rooms} onRefresh={loadData} />
-          )}
+       {activeTab === "kamar" && (
+         <>
+           <RevenueChartPanel payments={payments} rooms={rooms} />
+           <RoomsPanel rooms={rooms} onRefresh={loadData} />
+         </>
+       )}
+
 
           {activeTab === "penghuni" && (
             <AssignTenantPanel

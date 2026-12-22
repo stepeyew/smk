@@ -5,29 +5,30 @@ class CashPayment(IPaymentMethod):
     def process_payment(self, amount: float) -> dict:
         return {
             "kode_transaksi": str(uuid.uuid4()),
-            "metode": "Cash",
+            "metode": "Tunai (Cash)",
+            "tagihan_pokok": amount,
             "biaya_admin": 0.0,
             "total_dibayar": amount,
-            "status": "lunas"
         }
 
 class TransferPayment(IPaymentMethod):
     def process_payment(self, amount: float) -> dict:
+        admin_fee = 2500.0  # Biaya layanan bank (tidak masuk ke pemilik kos)
         return {
             "kode_transaksi": str(uuid.uuid4()),
             "metode": "Transfer Bank",
-            "biaya_admin": 2500.0,
-            "total_dibayar": amount + 2500.0,
-            "status": "lunas"
+            "tagihan_pokok": amount,
+            "biaya_admin": admin_fee,
+            "total_dibayar": amount + admin_fee,
         }
 
-# Perluasan baru tanpa mengubah kode service (Open/Closed Principle)
 class DigitalWalletPayment(IPaymentMethod):
     def process_payment(self, amount: float) -> dict:
+        admin_fee = 1000.0  # Biaya layanan e-wallet
         return {
             "kode_transaksi": str(uuid.uuid4()),
-            "metode": "E-Wallet (QRIS)",
-            "biaya_admin": 1000.0,
-            "total_dibayar": amount + 1000.0,
-            "status": "lunas"
+            "metode": "E-Wallet",
+            "tagihan_pokok": amount,
+            "biaya_admin": admin_fee,
+            "total_dibayar": amount + admin_fee,
         }

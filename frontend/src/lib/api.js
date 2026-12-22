@@ -29,6 +29,10 @@ export const api = {
   getUsers: () => request("/users"),
   assignTenant: (payload) =>
     request("/admin/assign-tenant", { method: "POST", body: JSON.stringify(payload) }),
+  updateTenant: (tenantId, payload) =>
+    request(`/admin/tenants/${tenantId}`, { method: "PUT", body: JSON.stringify(payload) }),
+  checkoutTenant: (tenantId) =>
+    request(`/admin/checkout-tenant/${tenantId}`, { method: "POST" }),
 
   // 3. CRUD Kamar
   getRooms: () => request("/rooms"),
@@ -46,6 +50,8 @@ export const api = {
   // 4. Tagihan & Pembayaran (Sinkron Pengelola & Penghuni)
   sendBill: (payload) =>
     request("/admin/send-bill", { method: "POST", body: JSON.stringify(payload) }),
+  deleteBill: (paymentId) =>
+    request(`/admin/bills/${paymentId}`, { method: "DELETE" }),
   getPayments: (userId = null) =>
     request(userId ? `/payments?user_id=${userId}` : "/payments"),
   payTenantBill: (paymentId, metode) =>

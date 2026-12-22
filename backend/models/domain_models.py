@@ -11,8 +11,10 @@ class User(Base):
     email = Column(String(100), unique=True, index=True, nullable=True)
     no_hp = Column(String(20), nullable=True)
     password_hash = Column(String(255), nullable=False)
-    role = Column(String(20), default="penghuni")  # admin (pengelola) / penghuni
+    role = Column(String(20), default="penghuni")
+    status_akun = Column(String(20), default="aktif")  # aktif / keluar
     room_id = Column(Integer, ForeignKey("rooms.id"), nullable=True)
+
 
     room = relationship("Room", foreign_keys=[room_id])
     bookings = relationship("Booking", back_populates="user")
