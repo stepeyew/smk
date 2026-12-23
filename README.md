@@ -54,3 +54,17 @@ Akses aplikasi web: `http://localhost:3000` (Halaman perbandingan: `/csr`, `/ssr
 
 **Analisis Perbandingan:**
 Halaman `/ssr` merender struktur HTML beserta daftar kamar langsung di sisi server sehingga elemen utama tampil lebih cepat tanpa menunggu *round-trip* JavaScript `fetch()` di browser seperti pada halaman `/csr`.
+
+## Hasil Pengujian Performa Lighthouse (Mobile / Fast 3G)
+
+| Metrik | CSR (`/csr`) | SSR (`/ssr`) |
+| :--- | :--- | :--- |
+| **Performance Score** | `94` | `92` |
+| **First Contentful Paint (FCP)** | `0.6 s` | `0.6 s` |
+| **Largest Contentful Paint (LCP)** | `0.6 s` | `0.6 s` |
+| **Total Blocking Time (TBT)** | `280 ms` | `350 ms` |
+| **Cumulative Layout Shift (CLS)** | `0.005` | `0` |
+
+**Analisis Perbandingan:**
+* Kedua halaman mencapai skor performa tinggi di atas 90 (`94` pada CSR dan `92` pada SSR) dengan waktu FCP dan LCP `0.6 s` pada pengujian lokal.
+* Halaman `/ssr` memiliki **Cumulative Layout Shift (CLS) `0`** karena daftar kamar sudah dirender langsung di dalam HTML awal dari server (`getServerSideProps`), sehingga tata letak tidak bergeser saat data dimuat, sedangkan pada `/csr` terjadi sedikit pergeseran tata letak (`0.005`) saat transisi dari *loading state* ke daftar kartu kamar.
