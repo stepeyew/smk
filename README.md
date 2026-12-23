@@ -44,16 +44,6 @@ npm run dev
 ```
 Akses aplikasi web: `http://localhost:3000` (Halaman perbandingan: `/csr`, `/ssr`, `/monitoring`)
 
-## Hasil Pengujian Performa Lighthouse (Fast 3G)
-
-| Metrik | CSR (`/csr`) | SSR (`/ssr`) |
-| :--- | :--- | :--- |
-| **First Contentful Paint (FCP)** | ... s | ... s |
-| **Largest Contentful Paint (LCP)** | ... s | ... s |
-| **Performance Score** | ... | ... |
-
-**Analisis Perbandingan:**
-Halaman `/ssr` merender struktur HTML beserta daftar kamar langsung di sisi server sehingga elemen utama tampil lebih cepat tanpa menunggu *round-trip* JavaScript `fetch()` di browser seperti pada halaman `/csr`.
 
 ## Hasil Pengujian Performa Lighthouse (Mobile / Fast 3G)
 
