@@ -1,6 +1,8 @@
 import { useState } from "react";
+import Link from "next/link";
 import { api, formatRupiah } from "@/lib/api";
 import ProfilePanel from "@/components/ProfilePanel";
+import ChatNotificationWidget from "@/components/ChatNotificationWidget";
 
 const STATUS_BADGE = {
   menunggu: "bg-amber-50 text-amber-800 border-amber-200",
@@ -17,6 +19,7 @@ export default function TenantDashboard({
   onLogout,
 }) {
   const [activeTab, setActiveTab] = useState("kamar_tagihan");
+  const [unreadChat, setUnreadChat] = useState(0);
   const [selectedMetode, setSelectedMetode] = useState({});
   const [payingId, setPayingId] = useState(null);
   const [payFeedback, setPayFeedback] = useState(null);
@@ -87,6 +90,18 @@ export default function TenantDashboard({
           </div>
 
           <div className="flex items-center gap-2.5">
+            <Link
+              href="/monitoring"
+              onClick={() => setUnreadChat(0)}
+              className="relative inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-sm font-medium text-[#9a3412] transition-colors"
+            >
+              <span>Chat & Grup Kos</span>
+              {unreadChat > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold">
+                  {unreadChat}
+                </span>
+              )}
+            </Link>
             <button
               type="button"
               onClick={onRefresh}
@@ -367,6 +382,11 @@ export default function TenantDashboard({
           <ProfilePanel user={user} onProfileUpdated={onProfileUpdated} />
         )}
       </main>
+
+      <ChatNotificationWidget
+        user={user}
+        onUnreadChange={setUnreadChat}
+      />
     </div>
   );
 }

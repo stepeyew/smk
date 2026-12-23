@@ -11,6 +11,7 @@ import ProfilePanel from "@/components/ProfilePanel";
 import AuditLogPanel from "@/components/AuditLogPanel";
 import TenantDashboard from "@/components/TenantDashboard";
 import RevenueChartPanel from "@/components/RevenueChartPanel";
+import ChatNotificationWidget from "@/components/ChatNotificationWidget";
 
 
 const ADMIN_TABS = [
@@ -25,6 +26,7 @@ const ADMIN_TABS = [
 export default function Home() {
   const [currentUser, setCurrentUser] = useState(null);
   const [activeTab, setActiveTab] = useState("kamar");
+  const [unreadChat, setUnreadChat] = useState(0);
 
   // Data Sinkron
   const [rooms, setRooms] = useState([]);
@@ -170,9 +172,19 @@ export default function Home() {
               <Link href="/ssr" className="text-xs text-[#6b665c] hover:underline">
                 SSR
               </Link>
-              <Link href="/monitoring" className="text-xs text-[#6b665c] hover:underline">
-                WebSocket
+              <Link
+                href="/monitoring"
+                onClick={() => setUnreadChat(0)}
+                className="relative inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-xs font-medium text-[#9a3412] transition-colors"
+              >
+                <span>Chat & Grup Kos</span>
+                {unreadChat > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold">
+                    {unreadChat}
+                  </span>
+                )}
               </Link>
+
 
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${
@@ -301,6 +313,11 @@ export default function Home() {
             <AuditLogPanel auditLogs={auditLogs} onRefresh={loadData} />
           )}
         </main>
+
+        <ChatNotificationWidget
+          user={currentUser}
+          onUnreadChange={setUnreadChat}
+        />
       </div>
     </>
   );
