@@ -1,40 +1,43 @@
 # Project Requirement Document (PRD)
+
 ## 1. Nama Aplikasi
 **Sistem Manajemen Kos (SMK)**
 
 ## 2. Latar Belakang
-Pengelolaan properti kos yang masih dilakukan secara manual (pencatatan buku atau pesan singkat) sering menimbulkan kendala dalam pemantauan ketersediaan kamar, keterlambatan penagihan sewa, serta lambatnya penanganan keluhan kerusakan fasilitas penghuni.
+Pengelolaan operasional rumah kos yang masih dilakukan secara manual (pencatatan buku atau pesan singkat terpisah) sering menimbulkan kendala dalam memantau ketersediaan kamar, menagih uang sewa bulanan, menangani keluhan kerusakan fasilitas sesuai tingkat daruratnya, serta menjaga komunikasi antara pengelola dan penghuni kos.
 
 ## 3. Permasalahan
-1. Sulitnya memantau status ketersediaan kamar secara akurat dan real-time.
-2. Tidak adanya validasi otomatis terhadap aturan sewa (seperti minimal durasi sewa kamar VIP dan pencegahan pemesanan ganda pada kamar terisi).
-3. Penanganan keluhan fasilitas dari penghuni tidak memiliki prioritas urgensi otomatis.
+1. Sulitnya memantau status ketersediaan kamar, data penghuni aktif/keluar, dan arus pendapatan sewa secara terpusat.
+2. Tidak adanya validasi otomatis terhadap aturan bisnis kos (anti-duplikasi nomor kamar dan akun, penguncian status kamar yang sedang dihuni, serta aturan durasi sewa kamar VIP).
+3. Penanganan keluhan fasilitas dari penghuni tidak memiliki klasifikasi prioritas urgensi otomatis.
+4. Keterbatasan saluran komunikasi *real-time* yang memisahkan obrolan umum kos, chat pribadi penghuni–pengelola, dan grup internal sesama penghuni.
 
 ## 4. Tujuan Pengembangan
-Membangun aplikasi web terintegrasi berbasis Python (FastAPI) dan JavaScript (Next.js & Node.js WebSocket) yang mendukung pencatatan transaksi persisten di PostgreSQL, audit aktivitas sistem, evaluasi urgensi pengaduan berbasis AI dengan mekanisme Retry & Fallback, serta pemantauan status kos secara real-time.
+Membangun aplikasi web terintegrasi berbasis Python (**FastAPI** + **PostgreSQL**) dan JavaScript (**Next.js** + **Node.js WebSocket**) yang mendukung pengelolaan hunian dua peran (*Pengelola Kos* dan *Penghuni Kos*), evaluasi urgensi pengaduan otomatis berbasis AI dengan ketahanan *Retry & Fallback*, komunikasi chat *real-time*, serta evaluasi performa rendering CSR dan SSR.
 
 ## 5. Target Pengguna
-* **Admin / Pemilik Kos:** Mengelola data kamar, memantau transaksi booking & pembayaran, melihat audit log, dan menindaklanjuti keluhan prioritas.
-* **Penghuni / Calon Penghuni:** Melihat katalog ketersediaan kamar, melakukan pemesanan kamar, membayar sewa, dan melaporkan kerusakan fasilitas.
+* **Pengelola Kos (`admin`):** Mengelola data kamar, menempatkan dan memproses *check-out* penghuni, mengirim/menghapus tagihan, memantau grafik pendapatan interaktif, menanggapi pengaduan prioritas, memantau audit log, serta berkomunikasi melalui chat umum maupun chat pribadi dengan penghuni.
+* **Penghuni Kos (`penghuni`):** Melihat informasi kamar dan riwayat tagihan, melunasi tagihan sewa, mengirim pengaduan fasilitas, serta berkomunikasi melalui forum umum, chat pribadi dengan pengelola, maupun grup internal sesama penghuni.
 
 ## 6. Functional Requirements (FR)
-* **FR-01:** Sistem mampu melakukan operasi CRUD data kamar kos (`nomor_kamar`, `tipe`, `harga_bulanan`, `status`).
-* **FR-02:** Sistem mampu memproses pemesanan kamar dengan aturan bisnis (kamar harus berstatus `tersedia`, kamar `VIP` minimal sewa 3 bulan).
-* **FR-03:** Sistem mampu memproses pembayaran sewa dengan berbagai metode (`Cash`, `Transfer`, `E-Wallet`) dan menghasilkan kode transaksi unik (`UUID`).
-* **FR-04:** Sistem mampu menerima pengaduan fasilitas dan mengevaluasi tingkat urgensinya secara otomatis menggunakan AI Evaluator yang dilindungi Retry (Exponential Backoff) dan Fallback Service.
-* **FR-05:** Sistem mampu mencatat seluruh riwayat akses API ke dalam struktur data immutable (`LogEntry`) dan menyimpannya ke database PostgreSQL.
-* **FR-06:** Sistem mampu menampilkan notifikasi aktivitas dan *server push* berkala setiap 5 detik melalui WebSocket.
+* **FR-01:** Sistem menyediakan autentikasi berbasis peran untuk **Pengelola Kos** dan **Penghuni Kos** aktif.
+* **FR-02:** Sistem mampu melakukan operasi CRUD data kamar kos dengan validasi anti-duplikasi nomor kamar dan penguncian status kamar yang sedang dihuni.
+* **FR-03:** Sistem mampu mengelola penempatan penghuni baru, pembaruan profil, serta proses *check-out* penghuni (menonaktifkan akses login dan mengosongkan kamar otomatis).
+* **FR-04:** Sistem mampu membuat tagihan sewa, menghapus tagihan belum lunas, memproses pembayaran multi-metode (`Tunai`, `Transfer Bank`, `E-Wallet`), dan menampilkan grafik pendapatan interaktif.
+* **FR-05:** Sistem mampu menerima pengaduan fasilitas dan mengevaluasi tingkat urgensinya (`Grade A`–`D`) menggunakan AI Evaluator yang dilindungi pola *Retry (Exponential Backoff)* dan *Graceful Fallback*.
+* **FR-06:** Sistem mencatat seluruh aktivitas HTTP API ke dalam tabel `audit_logs` di PostgreSQL.
+* **FR-07:** Sistem menyediakan komunikasi WebSocket *real-time* (pembaruan status hunian otomatis tiap 5 detik, notifikasi pesan masuk 30 detik, forum umum, chat pribadi DM, dan grup khusus penghuni).
 
 ## 7. Non-Functional Requirements (NFR)
-* **NFR-01 (Keamanan):** Konfigurasi rahasia (`DATABASE_URL`, `SECRET_TOKEN`) disimpan dalam environment variable (`.env`) dan tidak diekspos ke repository publik.
-* **NFR-02 (Reliabilitas):** Kegagalan layanan eksternal AI tidak menghentikan aplikasi berkat mekanisme maksimal 3x retry dan fallback lokal.
-* **NFR-03 (Performa):** Halaman katalog kamar tersedia dalam mode CSR (`/csr`) dan SSR (`/ssr`) yang terukur melalui Google Chrome Lighthouse.
+* **NFR-01 (Keamanan):** Konfigurasi sensitif (`DATABASE_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL`) disimpan dalam `.env` / `.env.local` yang dikecualikan di `.gitignore`, dan kata sandi pengguna di-hash menggunakan SHA-256.
+* **NFR-02 (Reliabilitas):** Gangguan pada layanan AI utama tidak menggagalkan pengaduan penghuni berkat maksimal 3x *retry* dan *fallback* aturan lokal.
+* **NFR-03 (Performa):** Halaman katalog kamar tersedia dalam mode CSR (`/csr`) dan SSR (`/ssr`) yang terukur melalui Google Chrome Lighthouse dengan skor performa di atas 90.
 
 ## 8. Ruang Lingkup & Batasan Sistem
-* **Ruang Lingkup:** Manajemen kamar, transaksi sewa & pembayaran, pengaduan fasilitas dengan AI Evaluator, monitoring WebSocket real-time, serta perbandingan rendering CSR vs SSR.
-* **Batasan Sistem:** Proses pembayaran menggunakan simulasi perhitungan biaya admin dan generator UUID (belum terhubung ke payment gateway perbankan nyata).
+* **Ruang Lingkup:** Autentikasi 2 role, manajemen kamar & penghuni, tagihan & grafik pendapatan, pengaduan AI Evaluator, WebSocket chat & monitoring 5 detik, serta pengujian performa CSR vs SSR.
+* **Batasan Sistem:** Proses pelunasan tagihan menggunakan simulasi pencatatan transaksi internal dan kode transaksi unik (`UUID`), belum terhubung langsung ke API *payment gateway* perbankan eksternal.
 
-## 9. Potensi Risiko Keamanan & Mitigasi (Bagian G)
-1. **SQL Injection:** Dimitrigasi dengan menggunakan SQLAlchemy ORM sehingga seluruh query menggunakan *parameterized query* dan tidak menggabungkan string input secara mentah.
-2. **Kebocoran Kredensial Database & Token:** Dimitrigasi dengan menyimpan kredensial pada file `.env` yang dibaca via `python-dotenv` dan memasukkannya ke dalam `.gitignore`.
-3. **Input Data Tidak Valid / Manipulasi Payload:** Dimitrigasi dengan validasi skema ketat menggunakan Pydantic pada setiap endpoint REST API (mengembalikan HTTP `422 Unprocessable Entity` jika tipe atau batas nilai melanggar aturan).
+## 9. Potensi Risiko Keamanan & Mitigasi
+1. **SQL Injection:** Dimitrigasi dengan menggunakan SQLAlchemy ORM sehingga seluruh kueri memakai *parameterized query*.
+2. **Kebocoran Kredensial Database & Konfigurasi:** Dimitrigasi dengan menyimpan kredensial pada berkas `.env` / `.env.local` dan memasukkannya ke dalam `.gitignore`.
+3. **Input Data Tidak Valid / Manipulasi Payload:** Dimitrigasi dengan validasi skema ketat menggunakan Pydantic DTO pada setiap endpoint REST API (mengembalikan HTTP `422 Unprocessable Entity`) serta validasi di sisi klien.
